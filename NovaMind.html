@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NovaMind — умный ИИ в браузере</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #07070f;
+    color: #e6e6f0;
+    overflow: hidden;
+  }
+  .app { display: flex; height: 100vh; }
+
+  .sidebar {
+    width: 280px; background: #0d0d1a;
+    border-right: 1px solid #1a1a2e;
+    display: flex; flex-direction: column;
+    padding: 20px; gap: 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 42px; height: 42px;
+    background: linear-gradient(135deg, #7c3aed, #3b82f6);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 20px; color: #fff;
+    box-shadow: 0 0 20px rgba(124,58,237,0.5);
+  }
+  .brand-name { font-weight: 700; font-size: 16px; }
+  .brand-sub {
+    font-size: 10px; color: #6b6b8a;
+    text-transform: uppercase; letter-spacing: 1px;
+  }
+  .new-chat {
+    padding: 12px; border: none; border-radius: 10px;
+    background: linear-gradient(135deg, #7c3aed, #3b82f6);
+    color: #fff; font-weight: 600; cursor: pointer;
+    font-size: 14px; transition: transform .15s;
+  }
+  .new-chat:hover { transform: translateY(-1px); }
+
+  .chat-list {
+    flex: 1; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 4px;
+    scrollbar-width: thin; scrollbar-color: #2a2a45 transparent;
+  }
+  .chat-item {
+    display: flex; align-items: center; gap: 4px;
+    padding: 10px 8px 10px 12px; border-radius: 8px;
+    cursor: pointer; font-size: 13px; color: #a8a8c0;
+    transition: background .15s;
+  }
+  .chat-item:hover { background: #15152a; }
+  .chat-item.active { background: #1a1a35; color: #fff; }
+  .chat-title {
+    flex: 1; white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; min-width: 0;
+  }
+  .chat-delete {
+    width: 22px; height: 22px; flex-shrink: 0;
+    border: none; background: transparent;
+    color: #6b6b8a; border-radius: 5px;
+    cursor: pointer; font-size: 15px;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transition: all .15s;
+    font-family: inherit; line-height: 1;
+  }
+  .chat-item:hover .chat-delete,
+  .chat-item.active .chat-delete { opacity: 1; }
+  .chat-delete:hover {
+    background: rgba(239, 68, 68, 0.2);
+    color: #ef4444;
+  }
+
+  .sidebar-footer { display: flex; flex-direction: column; gap: 10px; }
+  .settings-btn {
+    padding: 10px; background: transparent;
+    border: 1px solid #2a2a45; border-radius: 8px;
+    color: #a8a8c0; cursor: pointer; font-size: 13px;
+    transition: background .15s;
+  }
+  .settings-btn:hover { background: #15152a; }
+  .settings-btn.danger:hover {
+    background: rgba(239, 68, 68, 0.1);
+    border-color: rgba(239, 68, 68, 0.4);
+    color: #ef4444;
+  }
+  .settings-btn:disabled { opacity: .4; cursor: not-allowed; }
+  .settings-btn:disabled:hover { background: transparent; }
+
+  .status {
+    font-size: 12px; color: #6b6b8a;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #f59e0b; box-shadow: 0 0 8px #f59e0b;
+    animation: pulse 2s infinite;
+  }
+  .dot.ready { background: #10b981; box-shadow: 0 0 8px #10b981; }
+  .dot.error { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .topbar {
+    padding: 16px 24px; border-bottom: 1px solid #1a1a2e;
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 16px;
+  }
+  .title { font-weight: 700; font-size: 16px; flex-shrink: 0; }
+  .topbar-info {
+    font-size: 12px; color: #6b6b8a;
+    display: flex; align-items: center; gap: 10px;
+    flex: 1; justify-content: flex-end; min-width: 0;
+  }
+  .progress-wrap {
+    display: flex; align-items: center; gap: 8px;
+    min-width: 0;
+  }
+  .progress-bar {
+    width: 140px; height: 6px;
+    background: #1a1a2e; border-radius: 3px;
+    overflow: hidden; flex-shrink: 0;
+  }
+  .progress-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #7c3aed, #3b82f6);
+    transition: width .25s;
+  }
+  .progress-text {
+    font-size: 11px; color: #8b8bab;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .chat {
+    flex: 1; overflow-y: auto; padding: 24px;
+    display: flex; flex-direction: column; gap: 16px;
+    scrollbar-width: thin; scrollbar-color: #2a2a45 transparent;
+  }
+  .message {
+    display: flex; gap: 12px; max-width: 82%;
+    animation: fadeIn .3s ease-out;
+  }
+  @keyframes fadeIn { from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none} }
+  .message.user { align-self: flex-end; flex-direction: row-reverse; }
+  .avatar {
+    width: 34px; height: 34px; border-radius: 10px;
+    flex-shrink: 0; display: flex; align-items: center;
+    justify-content: center; font-size: 15px; font-weight: 700;
+  }
+  .message.user .avatar { background: linear-gradient(135deg, #ec4899, #f43f5e); }
+  .message.bot .avatar { background: linear-gradient(135deg, #7c3aed, #3b82f6); }
+  .bubble {
+    padding: 12px 16px; border-radius: 16px;
+    line-height: 1.55; font-size: 14px;
+    white-space: pre-wrap; word-wrap: break-word;
+    overflow-wrap: anywhere;
+  }
+  .message.user .bubble {
+    background: linear-gradient(135deg, #7c3aed, #3b82f6);
+    color: #fff; border-bottom-right-radius: 4px;
+  }
+  .message.bot .bubble {
+    background: #15152a; border: 1px solid #22223a;
+    border-bottom-left-radius: 4px;
+  }
+  .bubble strong { color: #a78bfa; font-weight: 700; }
+  .message.user .bubble strong { color: #fff; }
+  .bubble code {
+    background: #0a0a14; padding: 2px 6px; border-radius: 4px;
+    font-family: 'SF Mono', Consolas, monospace; font-size: 13px;
+    color: #a78bfa;
+  }
+  .cursor {
+    display: inline-block;
+    color: #a78bfa;
+    animation: blink 1s infinite;
+    font-weight: 700;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .composer {
+    padding: 16px 24px; border-top: 1px solid #1a1a2e;
+    display: flex; gap: 10px; align-items: flex-end;
+  }
+  #input {
+    flex: 1; padding: 12px 16px;
+    background: #15152a; border: 1px solid #22223a;
+    border-radius: 12px; color: #e6e6f0;
+    font-family: inherit; font-size: 14px;
+    resize: none; max-height: 150px; outline: none;
+    transition: border-color .15s;
+  }
+  #input:focus { border-color: #7c3aed; }
+  #input:disabled { opacity: .5; cursor: not-allowed; }
+  #sendBtn {
+    width: 46px; height: 46px; border-radius: 12px;
+    border: none; background: linear-gradient(135deg, #7c3aed, #3b82f6);
+    color: #fff; font-size: 18px; cursor: pointer;
+    transition: transform .15s; flex-shrink: 0;
+  }
+  #sendBtn:hover { transform: scale(1.05); }
+  #sendBtn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+  .welcome {
+    text-align: center; margin: auto; max-width: 560px;
+    padding: 40px 20px; animation: fadeIn .5s;
+  }
+  .welcome h1 {
+    font-size: 46px;
+    line-height: 1.15;
+    margin-bottom: 6px;
+    min-height: 54px;
+    background: linear-gradient(135deg, #a78bfa, #3b82f6);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; color: transparent;
+    transition: opacity .35s ease;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+  .welcome-lang {
+    font-size: 11px; letter-spacing: 3px;
+    color: #6b6b8a; text-transform: uppercase;
+    margin-bottom: 22px;
+    transition: opacity .35s ease;
+    min-height: 14px;
+  }
+  .welcome p { color: #a8a8c0; line-height: 1.65; margin-bottom: 26px; }
+  .welcome-badge {
+    display: inline-block; padding: 6px 14px;
+    background: rgba(245, 158, 11, 0.15);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    border-radius: 999px;
+    color: #f59e0b; font-size: 12px; font-weight: 600;
+    margin-bottom: 20px;
+  }
+  .welcome-badge.ready {
+    background: rgba(16, 185, 129, 0.15);
+    border-color: rgba(16, 185, 129, 0.4);
+    color: #10b981;
+  }
+  .suggestions {
+    display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+  }
+  .suggestion {
+    padding: 10px 16px; background: #15152a;
+    border: 1px solid #22223a; border-radius: 999px;
+    color: #a8a8c0; font-size: 13px; cursor: pointer;
+    transition: all .15s;
+  }
+  .suggestion:hover { border-color: #7c3aed; color: #fff; transform: translateY(-1px); }
+  .suggestion:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+
+  .modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,.7);
+    display: none; align-items: center; justify-content: center;
+    z-index: 100; backdrop-filter: blur(4px);
+  }
+  .modal.open { display: flex; }
+  .modal-content {
+    background: #0d0d1a; border: 1px solid #22223a;
+    border-radius: 16px; padding: 26px;
+    width: 90%; max-width: 480px;
+    animation: fadeIn .2s;
+    max-height: 90vh; overflow-y: auto;
+  }
+  .modal-content h2 { margin-bottom: 6px; font-size: 18px; }
+  .modal-sub { font-size: 13px; color: #6b6b8a; margin-bottom: 20px; line-height: 1.5; }
+  .field { margin-bottom: 14px; }
+  .field label {
+    display: block; font-size: 12px; color: #8b8bab;
+    margin-bottom: 6px; font-weight: 600;
+  }
+  .field select, .field input {
+    width: 100%; padding: 10px 12px;
+    background: #15152a; border: 1px solid #22223a;
+    border-radius: 8px; color: #e6e6f0;
+    font-size: 14px; outline: none;
+    transition: border-color .15s;
+    font-family: inherit;
+  }
+  .field select:focus, .field input:focus { border-color: #7c3aed; }
+  .field-hint { font-size: 11px; color: #6b6b8a; margin-top: 5px; line-height: 1.4; }
+  .modal-actions {
+    display: flex; gap: 10px; justify-content: flex-end; margin-top: 22px;
+  }
+  .btn {
+    padding: 10px 18px; border-radius: 8px; border: none;
+    font-size: 14px; cursor: pointer; font-weight: 600;
+    transition: all .15s; font-family: inherit;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #7c3aed, #3b82f6); color: #fff;
+  }
+  .btn-primary:hover { transform: translateY(-1px); }
+  .btn-secondary {
+    background: #15152a; color: #a8a8c0; border: 1px solid #22223a;
+  }
+  .btn-secondary:hover { background: #1a1a35; }
+  .btn-danger {
+    background: rgba(239, 68, 68, 0.15); color: #ef4444;
+    border: 1px solid rgba(239, 68, 68, 0.4);
+  }
+  .btn-danger:hover { background: rgba(239, 68, 68, 0.25); }
+
+  @media (max-width: 720px) {
+    .sidebar { width: 220px; padding: 16px; }
+    .chat { padding: 16px; }
+    .composer { padding: 12px 16px; }
+    .topbar { padding: 12px 16px; }
+    .message { max-width: 92%; }
+    .welcome h1 { font-size: 34px; min-height: 42px; }
+    .progress-bar { width: 80px; }
+    .chat-delete { opacity: 1; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">N</div>
+      <div>
+        <div class="brand-name">NovaMind</div>
+        <div class="brand-sub">Local AI</div>
+      </div>
+    </div>
+    <button class="new-chat" id="newChat">＋ Новый чат</button>
+    <div class="chat-list" id="chatList"></div>
+    <div class="sidebar-footer">
+      <button class="settings-btn danger" id="clearAllChats">🗑 Очистить историю</button>
+      <button class="settings-btn" id="settingsBtn">⚙ Настройки</button>
+      <div class="status">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">Загрузка ИИ...</span>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="title">NovaMind</div>
+      <div class="topbar-info" id="topbarInfo">
+        <div class="progress-wrap" id="progressWrap">
+          <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+          <div class="progress-text" id="progressText">Загрузка ИИ...</div>
+        </div>
+      </div>
+    </header>
+    <div class="chat" id="chat"></div>
+    <form class="composer" id="composer">
+      <textarea id="input" placeholder="Дождитесь загрузки модели..." rows="1" disabled></textarea>
+      <button type="submit" id="sendBtn" title="Отправить" disabled>➤</button>
+    </form>
+  </main>
+</div>
+
+<div class="modal" id="settingsModal">
+  <div class="modal-content">
+    <h2>⚙ Настройки</h2>
+    <p class="modal-sub">Модель скачивается один раз и кешируется в браузере. Дождитесь 100% перед отправкой сообщений.</p>
+
+    <div class="field">
+      <label>Языковая модель</label>
+      <select id="modelSelect">
+        <option value="onnx-community/Qwen2.5-1.5B-Instruct">Qwen2.5 1.5B — умная, ~1.1 ГБ (рекомендуется)</option>
+        <option value="onnx-community/Qwen2.5-0.5B-Instruct">Qwen2.5 0.5B — лёгкая, ~400 МБ (для слабых устройств)</option>
+      </select>
+      <div class="field-hint">Qwen2.5 отлично понимает русский. Используется WASM + q4 для стабильности.</div>
+    </div>
+
+    <div class="field">
+      <label>Креативность (temperature)</label>
+      <input id="tempInput" type="number" min="0" max="1.5" step="0.1" value="0.6">
+      <div class="field-hint">0.3–0.7 — стабильные ответы, выше — креативнее, но рискованнее.</div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-danger" id="clearCache">Очистить кеш модели</button>
+      <button class="btn btn-secondary" id="closeSettings">Отмена</button>
+      <button class="btn btn-primary" id="saveSettings">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { pipeline, TextStreamer } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3';
+
+const $ = id => document.getElementById(id);
+const chatEl = $('chat');
+const inputEl = $('input');
+const sendBtn = $('sendBtn');
+const composerEl = $('composer');
+
+const SYSTEM_PROMPT = 'Ты NovaMind — дружелюбный и умный ИИ-ассистент. Отвечай на языке пользователя (по умолчанию — русский). Будь кратким, но содержательным. Используй эмодзи умеренно. Если не знаешь — честно скажи.';
+
+const DEFAULT_MODEL = 'onnx-community/Qwen2.5-1.5B-Instruct';
+
+const state = {
+  chats: [],
+  currentId: null,
+  settings: {
+    model: DEFAULT_MODEL,
+    temperature: 0.6,
+  },
+};
+
+let model = null;
+let tokenizer = null;
+let modelReady = false;
+let modelLoading = false;
+let pendingSwitch = false;
+let generating = false;
+
+/* ===== Multilingual greetings ===== */
+const GREETINGS = [
+  { text: 'Привет',      lang: 'Русский' },
+  { text: 'Hello',       lang: 'English' },
+  { text: 'Bonjour',     lang: 'Français' },
+  { text: 'こんにちは',   lang: '日本語' },
+  { text: 'Hola',        lang: 'Español' },
+  { text: 'Ciao',        lang: 'Italiano' },
+  { text: '你好',         lang: '中文' },
+  { text: 'Merhaba',     lang: 'Türkçe' },
+  { text: 'Hallo',       lang: 'Deutsch' },
+  { text: 'Привіт',      lang: 'Українська' },
+  { text: 'Olá',         lang: 'Português' },
+  { text: '안녕하세요',    lang: '한국어' },
+  { text: 'Γεια σου',    lang: 'Ελληνικά' },
+  { text: 'שלום',        lang: 'עברית' },
+  { text: 'नमस्ते',       lang: 'हिन्दी' },
+  { text: 'Salut',       lang: 'Français' },
+];
+
+let greetingTimer = null;
+let greetingIndex = 0;
+
+function startGreetingCycle() {
+  stopGreetingCycle();
+  const textEl = document.getElementById('welcomeGreeting');
+  const langEl = document.getElementById('welcomeLang');
+  if (!textEl || !langEl) return;
+
+  greetingIndex = Math.floor(Math.random() * GREETINGS.length);
+  const first = GREETINGS[greetingIndex];
+  textEl.textContent = first.text;
+  langEl.textContent = first.lang;
+  textEl.style.opacity = 1;
+  langEl.style.opacity = 1;
+
+  greetingTimer = setInterval(() => {
+    const t = document.getElementById('welcomeGreeting');
+    const l = document.getElementById('welcomeLang');
+    if (!t || !l) { stopGreetingCycle(); return; }
+    t.style.opacity = 0;
+    l.style.opacity = 0;
+    setTimeout(() => {
+      greetingIndex = (greetingIndex + 1) % GREETINGS.length;
+      const g = GREETINGS[greetingIndex];
+      t.textContent = g.text;
+      l.textContent = g.lang;
+      t.style.opacity = 1;
+      l.style.opacity = 1;
+    }, 360);
+  }, 2400);
+}
+function stopGreetingCycle() {
+  if (greetingTimer) { clearInterval(greetingTimer); greetingTimer = null; }
+}
+
+/* ===== Persistence ===== */
+function save() {
+  try {
+    localStorage.setItem('novamind-v3', JSON.stringify({
+      chats: state.chats,
+      currentId: state.currentId,
+      settings: state.settings,
+    }));
+  } catch (e) {}
+}
+function load() {
+  try {
+    const raw = localStorage.getItem('novamind-v3');
+    if (raw) {
+      const d = JSON.parse(raw);
+      if (Array.isArray(d.chats)) state.chats = d.chats;
+      if (d.currentId) state.currentId = d.currentId;
+      if (d.settings) Object.assign(state.settings, d.settings);
+    }
+  } catch (e) {}
+
+  // Миграция: если в сохранёнках была Llama (или что-то не из Qwen) — переключаем на Qwen
+  const validModels = [
+    'onnx-community/Qwen2.5-1.5B-Instruct',
+    'onnx-community/Qwen2.5-0.5B-Instruct',
+  ];
+  if (!validModels.includes(state.settings.model)) {
+    console.warn('Старая модель удалена:', state.settings.model, '→', DEFAULT_MODEL);
+    state.settings.model = DEFAULT_MODEL;
+  }
+
+  if (!state.chats.length) newChat();
+  else if (!state.chats.find(c => c.id === state.currentId)) {
+    state.currentId = state.chats[0].id;
+  }
+  renderChatList();
+  renderMessages();
+  syncSettingsUI();
+  save();
+}
+
+function newChat() {
+  const id = 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+  state.chats.unshift({ id, title: 'Новый чат', messages: [] });
+  state.currentId = id;
+  save();
+  renderChatList();
+  renderMessages();
+}
+function currentChat() {
+  return state.chats.find(c => c.id === state.currentId);
+}
+
+/* ===== Удаление чатов ===== */
+function deleteChat(id) {
+  const idx = state.chats.findIndex(c => c.id === id);
+  if (idx === -1) return;
+  const chat = state.chats[idx];
+  if (chat.messages.length > 0) {
+    if (!confirm(`Удалить чат «${chat.title}»?`)) return;
+  }
+  state.chats.splice(idx, 1);
+
+  if (state.chats.length === 0) {
+    newChat();
+    return;
+  }
+  if (state.currentId === id) {
+    const nextIdx = Math.min(idx, state.chats.length - 1);
+    state.currentId = state.chats[nextIdx].id;
+  }
+  save();
+  renderChatList();
+  renderMessages();
+}
+
+function clearAllChats() {
+  if (state.chats.length === 0) return;
+  const total = state.chats.length;
+  if (!confirm(`Удалить всю историю чатов? (${total} ${total === 1 ? 'чат' : total < 5 ? 'чата' : 'чатов'})\nЭто действие нельзя отменить.`)) return;
+  state.chats = [];
+  newChat();
+}
+
+function updateClearAllButton() {
+  const btn = $('clearAllChats');
+  if (!btn) return;
+  const hasAnyMessages = state.chats.some(c => c.messages.length > 0);
+  btn.disabled = !hasAnyMessages;
+}
+
+function renderChatList() {
+  const list = $('chatList');
+  list.innerHTML = '';
+  state.chats.forEach(c => {
+    const el = document.createElement('div');
+    el.className = 'chat-item' + (c.id === state.currentId ? ' active' : '');
+
+    const titleEl = document.createElement('span');
+    titleEl.className = 'chat-title';
+    titleEl.textContent = c.title;
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'chat-delete';
+    delBtn.title = 'Удалить чат';
+    delBtn.textContent = '×';
+    delBtn.onclick = (e) => {
+      e.stopPropagation();
+      deleteChat(c.id);
+    };
+
+    el.onclick = () => {
+      state.currentId = c.id;
+      save();
+      renderChatList();
+      renderMessages();
+    };
+
+    el.append(titleEl, delBtn);
+    list.appendChild(el);
+  });
+  updateClearAllButton();
+}
+
+function renderContent(text) {
+  let html = text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  return html;
+}
+function appendMessage(role, content, animate = true) {
+  const msg = document.createElement('div');
+  msg.className = 'message ' + role;
+  if (!animate) msg.style.animation = 'none';
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar';
+  avatar.textContent = role === 'user' ? '👤' : '🧠';
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.innerHTML = renderContent(content);
+  msg.append(avatar, bubble);
+  chatEl.appendChild(msg);
+  return msg;
+}
+function createStreamingBubble() {
+  const msg = document.createElement('div');
+  msg.className = 'message bot';
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar';
+  avatar.textContent = '🧠';
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.innerHTML = '<span class="cursor">▊</span>';
+  msg.append(avatar, bubble);
+  chatEl.appendChild(msg);
+  scrollBottom();
+  return bubble;
+}
+function scrollBottom() {
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+function renderMessages() {
+  chatEl.innerHTML = '';
+  const chat = currentChat();
+  if (!chat) return;
+  if (!chat.messages.length) {
+    const badgeClass = modelReady ? 'welcome-badge ready' : 'welcome-badge';
+    const badgeText = modelReady ? '⚡ ИИ готов' : (modelLoading ? '🔄 Загрузка модели...' : '⏳ Ожидание загрузки');
+    chatEl.innerHTML = `
+      <div class="welcome">
+        <div class="${badgeClass}">${badgeText}</div>
+        <h1 id="welcomeGreeting">Привет</h1>
+        <div class="welcome-lang" id="welcomeLang">Русский</div>
+        <p>Я NovaMind — твой локальный ИИ-ассистент. Спроси о чём угодно после загрузки модели.</p>
+        <div class="suggestions">
+          <button class="suggestion" data-text="Привет! Расскажи, что ты умеешь" ${!modelReady?'disabled':''}>👋 Привет</button>
+          <button class="suggestion" data-text="Объясни простыми словами, что такое нейросеть" ${!modelReady?'disabled':''}>🧠 Что такое нейросеть</button>
+          <button class="suggestion" data-text="Сколько будет 128 × 7?" ${!modelReady?'disabled':''}>🧮 Посчитай</button>
+          <button class="suggestion" data-text="Придумай короткий стих про зиму" ${!modelReady?'disabled':''}>❄️ Стих про зиму</button>
+        </div>
+      </div>`;
+    chatEl.querySelectorAll('.suggestion').forEach(b => {
+      b.onclick = () => sendMessage(b.dataset.text);
+    });
+    startGreetingCycle();
+    return;
+  }
+  stopGreetingCycle();
+  chat.messages.forEach(m => appendMessage(m.role, m.content, false));
+  scrollBottom();
+}
+
+/* ===== Fast local math & time ===== */
+function formatNum(n) {
+  if (Number.isInteger(n)) return String(n);
+  return String(parseFloat(n.toFixed(6)));
+}
+function tryMath(text) {
+  let t = text.toLowerCase();
+  let expr = t
+    .replace(/сколько будет|посчитай|вычисли|реши|сколько|равно|будет|=|\?/g, '')
+    .replace(/плюс/g, '+')
+    .replace(/минус/g, '-')
+    .replace(/(?:умнож\w* на|умнож\w*)/g, '*')
+    .replace(/(?:делить на|подели\w* на|раздели\w* на)/g, '/')
+    .replace(/[^0-9+\-*/().\s]/g, '')
+    .replace(/,/g, '.')
+    .replace(/\s+/g, '')
+    .trim();
+
+  if (!expr || !/[0-9]/.test(expr) || !/[+\-*/]/.test(expr)) return null;
+  if (!/^[0-9+\-*/().]+$/.test(expr)) return null;
+
+  let depth = 0;
+  for (const ch of expr) {
+    if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+    if (depth < 0) return null;
+  }
+  if (depth !== 0) return null;
+
+  try {
+    const result = Function('"use strict"; return (' + expr + ')')();
+    if (typeof result !== 'number' || !isFinite(result)) return null;
+    return `🧮 ${expr} = **${formatNum(result)}**`;
+  } catch {
+    return null;
+  }
+}
+
+function quickTimeDate(text) {
+  const t = text.toLowerCase();
+  if (/(который час|сколько времени|какое сейчас время)/.test(t)) {
+    const now = new Date();
+    return `🕐 Сейчас ${now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}.`;
+  }
+  if (/(какое.*(число|сегодня)|какой.*день|какая.*дата)/.test(t)) {
+    const now = new Date();
+    return `📅 Сегодня ${now.toLocaleDateString('ru-RU', {
+      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+    })}.`;
+  }
+  return null;
+}
+
+/* ===== Status / progress UI ===== */
+function updateStatus(state, text) {
+  const dot = $('statusDot');
+  const label = $('statusText');
+  dot.className = 'dot' + (state === 'ready' ? ' ready' : state === 'error' ? ' error' : '');
+  label.textContent = text;
+}
+function showProgress(percent, text) {
+  const wrap = $('progressWrap');
+  const fill = $('progressFill');
+  const label = $('progressText');
+  wrap.style.display = 'flex';
+  fill.style.width = Math.min(100, Math.max(0, percent)) + '%';
+  label.textContent = text;
+}
+function hideProgress() {
+  $('progressWrap').style.display = 'none';
+}
+function setUILocked(locked) {
+  sendBtn.disabled = locked || generating;
+  inputEl.disabled = locked;
+  inputEl.placeholder = locked ? 'Дождитесь загрузки модели...' : 'Спроси о чём угодно...';
+}
+
+/* ===== Aggregate progress over model weight files only ===== */
+const weightFiles = new Map();
+let displayPct = 0;
+let currentFileLabel = '';
+
+function resetWeightsProgress() {
+  weightFiles.clear();
+  displayPct = 0;
+  currentFileLabel = '';
+}
+function isWeightFile(name) {
+  return /\.onnx(_data(_\d+)?)?$/i.test(name || '');
+}
+function aggregatePct() {
+  let l = 0, t = 0;
+  for (const v of weightFiles.values()) { l += v.l; t += v.t; }
+  const pct = t ? Math.min(100, Math.round((l / t) * 100)) : 0;
+  return { pct, l, t };
+}
+
+function handleProgress(e) {
+  if (!e) return;
+  const file = e.file || e.name || '';
+  const short = file.split('/').pop();
+
+  if (e.status === 'initiate') {
+    if (isWeightFile(file)) currentFileLabel = short;
+    const { l, t } = aggregatePct();
+    if (t > 0) {
+      const shown = Math.min(displayPct, 99);
+      const mb = (l / 1048576).toFixed(0);
+      const totMb = (t / 1048576).toFixed(0);
+      showProgress(shown, `${shown}% · ${mb}/${totMb} МБ · ${currentFileLabel || 'загрузка'}`);
+    } else {
+      showProgress(displayPct, `${displayPct}% · ${currentFileLabel ? 'подготовка ' + currentFileLabel : 'подготовка файлов...'}`);
+    }
+  } else if (e.status === 'progress') {
+    if (!isWeightFile(file)) return;
+    weightFiles.set(file, { l: e.loaded || 0, t: e.total || 0 });
+    currentFileLabel = short;
+    const { pct, l, t } = aggregatePct();
+    displayPct = Math.max(displayPct, pct);
+    const mb = (l / 1048576).toFixed(0);
+    const totMb = (t / 1048576).toFixed(0);
+    const shown = Math.min(displayPct, 99);
+    showProgress(shown, `${shown}% · ${mb}/${totMb} МБ · ${currentFileLabel}`);
+    updateStatus('loading', `Скачивание ${shown}%`);
+  } else if (e.status === 'done') {
+    if (!isWeightFile(file)) return;
+    const w = weightFiles.get(file);
+    if (w && w.t) w.l = w.t;
+    else if (e.total) weightFiles.set(file, { l: e.total, t: e.total });
+    const { pct, l, t } = aggregatePct();
+    displayPct = Math.max(displayPct, pct);
+    const shown = Math.min(displayPct, 99);
+    const sizeText = t ? ` · ${(l / 1048576).toFixed(0)}/${(t / 1048576).toFixed(0)} МБ` : '';
+    showProgress(shown, `${shown}%${sizeText} · ${currentFileLabel || 'загрузка'}`);
+    updateStatus('loading', `Скачивание ${shown}%`);
+  }
+}
+
+/* ===== Plan selection (Qwen → только WASM, чтобы не было FP16-бага) ===== */
+function planKey(modelId) { return 'novamind-plan-v1-' + modelId; }
+function getSavedPlan(modelId) {
+  try { return JSON.parse(localStorage.getItem(planKey(modelId)) || 'null'); }
+  catch { return null; }
+}
+function savePlan(modelId, step) {
+  try { localStorage.setItem(planKey(modelId), JSON.stringify(step)); } catch {}
+}
+function clearPlan(modelId) {
+  try { localStorage.removeItem(planKey(modelId)); } catch {}
+}
+
+async function buildPlan(modelId) {
+  // Для Qwen2.5 всегда WASM + q4/q8/fp32 — избегаем FP16-переполнения на WebGPU
+  let plan = [
+    { device: 'wasm', dtype: 'q4' },
+    { device: 'wasm', dtype: 'q8' },
+    { device: 'wasm', dtype: 'fp32' },
+  ];
+
+  const saved = getSavedPlan(modelId);
+  if (saved && saved.device === 'wasm' && saved.dtype) {
+    plan = [saved, ...plan.filter(s => !(s.device === saved.device && s.dtype === saved.dtype))];
+  }
+  return plan;
+}
+
+/* ===== Model loading ===== */
+async function initModel() {
+  if (modelLoading) { pendingSwitch = true; return; }
+  if (modelReady) return;
+
+  modelLoading = true;
+  modelReady = false;
+  model = null;
+  tokenizer = null;
+
+  setUILocked(true);
+  updateStatus('loading', 'Загрузка ИИ...');
+  resetWeightsProgress();
+  showProgress(0, 'Инициализация...');
+  renderMessages();
+
+  try {
+    const modelId = state.settings.model;
+    const plan = await buildPlan(modelId);
+    let lastError = null;
+    let loadedOk = false;
+
+    for (const step of plan) {
+      if (pendingSwitch) break;
+      try {
+        console.log(`Пробую ${step.device}/${step.dtype} для ${modelId}`);
+        resetWeightsProgress();
+        showProgress(0, `Режим ${step.device.toUpperCase()} (${step.dtype})...`);
+
+        const pipe = await pipeline('text-generation', modelId, {
+          dtype: step.dtype,
+          device: step.device,
+          progress_callback: handleProgress,
+        });
+
+        model = pipe;
+        tokenizer = pipe.tokenizer;
+        modelReady = true;
+        loadedOk = true;
+        savePlan(modelId, step);
+
+        displayPct = 100;
+        showProgress(100, 'Готово!');
+        setTimeout(hideProgress, 700);
+
+        updateStatus('ready', 'ИИ готов');
+        $('topbarInfo').innerHTML = '<span style="color:#10b981">●</span> Готов · ' + modelId.split('/').pop() + ' (' + step.device + '/' + step.dtype + ')';
+        setUILocked(false);
+        renderMessages();
+        break;
+      } catch (e) {
+        console.warn(`Не удалось ${step.device}/${step.dtype}:`, e?.message || e);
+        lastError = e;
+        const saved = getSavedPlan(modelId);
+        if (saved && saved.device === step.device && saved.dtype === step.dtype) {
+          clearPlan(modelId);
+        }
+      }
+    }
+
+    if (!loadedOk && !pendingSwitch) {
+      modelReady = false;
+      updateStatus('error', 'Ошибка загрузки');
+      showProgress(0, 'Ошибка: ' + ((lastError && lastError.message) || 'неизвестно').slice(0, 70));
+      setUILocked(true);
+      setTimeout(hideProgress, 6000);
+    }
+  } finally {
+    modelLoading = false;
+    if (pendingSwitch) {
+      pendingSwitch = false;
+      modelReady = false;
+      model = null;
+      tokenizer = null;
+      initModel();
+    }
+  }
+}
+
+/* ===== LLM streaming ===== */
+async function streamLLM(history, bubbleEl) {
+  const messages = [
+    { role: 'system', content: SYSTEM_PROMPT },
+    ...history.slice(-12).map(m => ({ role: m.role, content: m.content })),
+  ];
+
+  const prompt = tokenizer.apply_chat_template(messages, {
+    tokenize: false,
+    add_generation_prompt: true,
+  });
+
+  let text = '';
+  const streamer = new TextStreamer(tokenizer, {
+    skip_prompt: true,
+    skip_special_tokens: true,
+    callback_function: (token) => {
+      text += token;
+      bubbleEl.innerHTML = renderContent(text) + '<span class="cursor">▊</span>';
+      scrollBottom();
+    },
+  });
+
+  await model(prompt, {
+    max_new_tokens: 512,
+    temperature: state.settings.temperature,
+    top_p: 0.9,
+    repetition_penalty: 1.15,
+    do_sample: true,
+    streamer,
+  });
+
+  const cleaned = text.replace(/<\|[^|]+\|>/g, '').trim();
+  bubbleEl.innerHTML = renderContent(cleaned);
+  return cleaned;
+}
+
+/* ===== Sending messages ===== */
+async function sendMessage(text) {
+  text = (text || '').trim();
+  if (!text || generating) return;
+  if (!modelReady) {
+    alert('Модель ещё загружается. Дождитесь 100% загрузки.');
+    return;
+  }
+
+  const chat = currentChat();
+  if (!chat) return;
+
+  if (chat.title === 'Новый чат') {
+    chat.title = text.slice(0, 32) + (text.length > 32 ? '…' : '');
+    renderChatList();
+  }
+
+  chat.messages.push({ role: 'user', content: text });
+  save();
+
+  const welcome = chatEl.querySelector('.welcome');
+  if (welcome) {
+    welcome.remove();
+    stopGreetingCycle();
+  }
+  appendMessage('user', text);
+
+  inputEl.value = '';
+  inputEl.style.height = 'auto';
+  generating = true;
+  setUILocked(false);
+  sendBtn.disabled = true;
+
+  const mathResult = tryMath(text);
+  if (mathResult) {
+    chat.messages.push({ role: 'assistant', content: mathResult });
+    save();
+    appendMessage('bot', mathResult);
+    generating = false;
+    sendBtn.disabled = false;
+    inputEl.focus();
+    return;
+  }
+
+  const timeResult = quickTimeDate(text);
+  if (timeResult) {
+    chat.messages.push({ role: 'assistant', content: timeResult });
+    save();
+    appendMessage('bot', timeResult);
+    generating = false;
+    sendBtn.disabled = false;
+    inputEl.focus();
+    return;
+  }
+
+  const bubble = createStreamingBubble();
+  try {
+    const reply = await streamLLM(chat.messages, bubble);
+    chat.messages.push({ role: 'assistant', content: reply });
+    save();
+  } catch (e) {
+    console.error(e);
+    bubble.innerHTML = renderContent('⚠️ Ошибка генерации: ' + e.message);
+  }
+
+  generating = false;
+  setUILocked(false);
+  sendBtn.disabled = false;
+  inputEl.focus();
+  scrollBottom();
+}
+
+/* ===== UI handlers ===== */
+composerEl.addEventListener('submit', e => {
+  e.preventDefault();
+  sendMessage(inputEl.value);
+});
+inputEl.addEventListener('input', () => {
+  inputEl.style.height = 'auto';
+  inputEl.style.height = Math.min(inputEl.scrollHeight, 150) + 'px';
+});
+inputEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage(inputEl.value);
+  }
+});
+$('newChat').onclick = () => {
+  newChat();
+  if (modelReady) inputEl.focus();
+};
+
+$('clearAllChats').onclick = () => clearAllChats();
+
+function syncSettingsUI() {
+  $('modelSelect').value = state.settings.model;
+  $('tempInput').value = state.settings.temperature;
+}
+$('settingsBtn').onclick = () => {
+  syncSettingsUI();
+  $('settingsModal').classList.add('open');
+};
+$('closeSettings').onclick = () => $('settingsModal').classList.remove('open');
+$('settingsModal').onclick = e => {
+  if (e.target.id === 'settingsModal') $('settingsModal').classList.remove('open');
+};
+$('saveSettings').onclick = () => {
+  const oldModel = state.settings.model;
+  state.settings.model = $('modelSelect').value;
+  state.settings.temperature = parseFloat($('tempInput').value) || 0.6;
+  save();
+  $('settingsModal').classList.remove('open');
+
+  if (state.settings.model !== oldModel) {
+    modelReady = false;
+    model = null;
+    tokenizer = null;
+    setUILocked(true);
+    updateStatus('loading', 'Загрузка новой модели...');
+    initModel();
+  }
+};
+$('clearCache').onclick = async () => {
+  if (!confirm('Удалить скачанную модель из кеша? При следующем запуске она скачается заново.')) return;
+  try {
+    const dbs = await indexedDB.databases?.() || [];
+    for (const db of dbs) {
+      if (db.name && (db.name.includes('transformers') || db.name.includes('onnx'))) {
+        indexedDB.deleteDatabase(db.name);
+      }
+    }
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    }
+    alert('Кеш очищен. Перезагрузи страницу.');
+    location.reload();
+  } catch (e) {
+    alert('Не удалось очистить полностью. Очисти кеш браузера вручную.');
+  }
+};
+
+/* ===== Init ===== */
+load();
+setUILocked(true);
+initModel();
+</script>
+</body>
+</html>
